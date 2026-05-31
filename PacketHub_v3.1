@@ -1,0 +1,666 @@
+-- Packet Hub 3.1
+-- Execute in Delta or any executor
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PacketHub31"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.DisplayOrder = 999
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = game:GetService("CoreGui")
+
+-- ══════════════════════════════════════════
+--  COLORS
+-- ══════════════════════════════════════════
+local C_DEEP_MAG   = Color3.fromRGB(180, 30, 100)
+local C_RICH_ROSE  = Color3.fromRGB(220, 60, 130)
+local C_HOT_PINK   = Color3.fromRGB(240, 100, 170)
+local C_VIOLET     = Color3.fromRGB(150, 50, 180)
+local C_SOFT_VIO   = Color3.fromRGB(190, 100, 210)
+local C_BLUSH      = Color3.fromRGB(252, 200, 225)
+local C_ROSE_GOLD  = Color3.fromRGB(240, 150, 185)
+local C_IVORY      = Color3.fromRGB(255, 225, 238)
+local C_PINK_TINT  = Color3.fromRGB(255, 180, 210)
+local C_WHITE      = Color3.fromRGB(255, 255, 255)
+
+-- ══════════════════════════════════════════
+--  GRADIENT HELPERS
+-- ══════════════════════════════════════════
+local function richGrad(rot)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,    C_DEEP_MAG),
+        ColorSequenceKeypoint.new(0.25, C_HOT_PINK),
+        ColorSequenceKeypoint.new(0.5,  C_VIOLET),
+        ColorSequenceKeypoint.new(0.75, C_RICH_ROSE),
+        ColorSequenceKeypoint.new(1,    C_DEEP_MAG),
+    })
+    g.Rotation = rot or 135
+    return g
+end
+
+local function titleGrad()
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,    C_IVORY),
+        ColorSequenceKeypoint.new(0.25, C_ROSE_GOLD),
+        ColorSequenceKeypoint.new(0.5,  C_HOT_PINK),
+        ColorSequenceKeypoint.new(0.75, C_SOFT_VIO),
+        ColorSequenceKeypoint.new(1,    C_BLUSH),
+    })
+    g.Rotation = 90
+    return g
+end
+
+local function tabGrad()
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,    C_BLUSH),
+        ColorSequenceKeypoint.new(0.4,  C_ROSE_GOLD),
+        ColorSequenceKeypoint.new(0.7,  C_HOT_PINK),
+        ColorSequenceKeypoint.new(1,    C_SOFT_VIO),
+    })
+    g.Rotation = 90
+    return g
+end
+
+local function divGrad(rot)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,    Color3.fromRGB(0,0,0)),
+        ColorSequenceKeypoint.new(0.15, C_DEEP_MAG),
+        ColorSequenceKeypoint.new(0.4,  C_HOT_PINK),
+        ColorSequenceKeypoint.new(0.6,  C_VIOLET),
+        ColorSequenceKeypoint.new(0.85, C_RICH_ROSE),
+        ColorSequenceKeypoint.new(1,    Color3.fromRGB(0,0,0)),
+    })
+    g.Rotation = rot or 0
+    return g
+end
+
+-- ══════════════════════════════════════════
+--  SIZES & STATE
+-- ══════════════════════════════════════════
+local BASE_W      = 360
+local BASE_H      = 400
+local MIN_H       = 280
+local MAX_H       = 520
+local HEADER_H    = 44
+local SLIDER_H    = 44
+local SIDEBAR_W   = 118
+local CONTENT_X   = 124
+local TAB_COUNT   = 6
+local TAB_GAP     = 8
+local TAB_PAD_TOP = 12
+
+local panelH      = BASE_H
+local sliderVal   = (BASE_H - MIN_H) / (MAX_H - MIN_H)
+local guiOpen     = true
+
+-- ══════════════════════════════════════════
+--  TOGGLE BUTTON (draggable)
+-- ══════════════════════════════════════════
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name        = "ToggleBtn"
+ToggleBtn.Size        = UDim2.new(0, 50, 0, 50)
+ToggleBtn.Position    = UDim2.new(0.5, -25, 0, 22)
+ToggleBtn.BackgroundTransparency = 1
+ToggleBtn.BorderSizePixel = 0
+ToggleBtn.Text        = "PH"
+ToggleBtn.TextColor3  = C_BLUSH
+ToggleBtn.TextSize    = 15
+ToggleBtn.Font        = Enum.Font.GothamBold
+ToggleBtn.ZIndex      = 20
+ToggleBtn.Parent      = ScreenGui
+
+-- background: very faint pink, nearly transparent
+local TBG = Instance.new("Frame")
+TBG.Size              = UDim2.new(1,0,1,0)
+TBG.BackgroundColor3  = C_PINK_TINT
+TBG.BackgroundTransparency = 0.92
+TBG.BorderSizePixel   = 0
+TBG.ZIndex            = 19
+TBG.Parent            = ToggleBtn
+Instance.new("UICorner",TBG).CornerRadius = UDim.new(0,8)
+
+local TStroke = Instance.new("UIStroke")
+TStroke.Thickness     = 2
+TStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+TStroke.Color         = C_HOT_PINK
+TStroke.Parent        = ToggleBtn
+richGrad(135).Parent  = TStroke
+
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0,8)
+
+local TTextGrad = Instance.new("UIGradient")
+TTextGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0,   C_IVORY),
+    ColorSequenceKeypoint.new(0.5, C_HOT_PINK),
+    ColorSequenceKeypoint.new(1,   C_SOFT_VIO),
+})
+TTextGrad.Rotation = 90
+TTextGrad.Parent = ToggleBtn
+
+-- ── Toggle button drag ──
+local tbDragging   = false
+local tbDragStart  = nil
+local tbStartPos   = nil
+local tbDragged    = false
+
+ToggleBtn.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        tbDragging  = true
+        tbDragStart = inp.Position
+        tbStartPos  = ToggleBtn.Position
+        tbDragged   = false
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        tbDragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(inp)
+    if tbDragging and (
+        inp.UserInputType == Enum.UserInputType.MouseMovement or
+        inp.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local d = inp.Position - tbDragStart
+        if d.Magnitude > 4 then tbDragged = true end
+        ToggleBtn.Position = UDim2.new(
+            tbStartPos.X.Scale,
+            tbStartPos.X.Offset + d.X,
+            tbStartPos.Y.Scale,
+            tbStartPos.Y.Offset + d.Y
+        )
+    end
+end)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    if tbDragged then return end
+    guiOpen = not guiOpen
+    MainPanel.Visible = guiOpen
+end)
+
+-- ══════════════════════════════════════════
+--  SQUARE CORNER LIGHT (4 lines on edges)
+-- ══════════════════════════════════════════
+-- We draw 4 thin white frames, one per edge, and animate them
+-- by clipping/moving to simulate a line travelling around the square
+
+local LIGHT_THICK = 2
+local LIGHT_LEN   = 14   -- length of the travelling line segment
+local EDGE_PAD    = -3   -- how far outside the button the light sits
+
+-- We use 1 frame that repositions each frame along the 4 edges
+local LightLine = Instance.new("Frame")
+LightLine.Name             = "LightLine"
+LightLine.BackgroundColor3 = C_WHITE
+LightLine.BorderSizePixel  = 0
+LightLine.ZIndex           = 22
+LightLine.Visible          = false
+LightLine.Parent           = ScreenGui
+
+-- glow copies (softer, wider)
+local GlowLine = Instance.new("Frame")
+GlowLine.Name             = "GlowLine"
+GlowLine.BackgroundColor3 = C_BLUSH
+GlowLine.BackgroundTransparency = 0.55
+GlowLine.BorderSizePixel  = 0
+GlowLine.ZIndex           = 21
+GlowLine.Visible          = false
+GlowLine.Parent           = ScreenGui
+
+local GlowCorner1 = Instance.new("UICorner")
+GlowCorner1.CornerRadius = UDim.new(1,0)
+GlowCorner1.Parent = LightLine
+
+local GlowCorner2 = Instance.new("UICorner")
+GlowCorner2.CornerRadius = UDim.new(1,0)
+GlowCorner2.Parent = GlowLine
+
+local lightProgress = 0  -- 0 to 4 (one unit per edge)
+local LIGHT_SPEED   = 1.4
+
+-- ══════════════════════════════════════════
+--  MAIN PANEL
+-- ══════════════════════════════════════════
+-- forward declare so toggle click works
+local MainPanel
+
+MainPanel = Instance.new("Frame")
+MainPanel.Name               = "MainPanel"
+MainPanel.Size               = UDim2.new(0, BASE_W, 0, BASE_H)
+MainPanel.Position           = UDim2.new(0.5, -(BASE_W/2), 0.5, -(BASE_H/2))
+MainPanel.BackgroundColor3   = C_PINK_TINT
+MainPanel.BackgroundTransparency = 0.96   -- nearly invisible pink tint
+MainPanel.BorderSizePixel    = 0
+MainPanel.ClipsDescendants   = true
+MainPanel.ZIndex             = 2
+MainPanel.Parent             = ScreenGui
+
+Instance.new("UICorner", MainPanel).CornerRadius = UDim.new(0,14)
+
+local PanelStroke = Instance.new("UIStroke")
+PanelStroke.Thickness        = 1.8
+PanelStroke.ApplyStrokeMode  = Enum.ApplyStrokeMode.Border
+PanelStroke.Color            = C_HOT_PINK
+PanelStroke.Parent           = MainPanel
+richGrad(135).Parent         = PanelStroke
+
+-- ══════════════════════════════════════════
+--  HEADER
+-- ══════════════════════════════════════════
+local Header = Instance.new("Frame")
+Header.Name               = "Header"
+Header.Size               = UDim2.new(1,0,0, HEADER_H)
+Header.BackgroundTransparency = 1
+Header.ZIndex             = 3
+Header.Parent             = MainPanel
+
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size             = UDim2.new(1,0,1,0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text             = "Packet Hub 3.1"
+TitleLbl.TextColor3       = C_IVORY
+TitleLbl.TextSize         = 17
+TitleLbl.Font             = Enum.Font.GothamBold
+TitleLbl.ZIndex           = 4
+TitleLbl.Parent           = Header
+titleGrad().Parent        = TitleLbl
+
+local HDivLine = Instance.new("Frame")
+HDivLine.Size             = UDim2.new(1,-20,0,1)
+HDivLine.Position         = UDim2.new(0,10,0, HEADER_H)
+HDivLine.BackgroundColor3 = C_HOT_PINK
+HDivLine.BorderSizePixel  = 0
+HDivLine.ZIndex           = 3
+HDivLine.Parent           = MainPanel
+divGrad(0).Parent         = HDivLine
+
+-- ══════════════════════════════════════════
+--  SIDEBAR & CONTENT AREA
+-- ══════════════════════════════════════════
+local Sidebar = Instance.new("Frame")
+Sidebar.Name              = "Sidebar"
+Sidebar.BackgroundTransparency = 1
+Sidebar.ZIndex            = 3
+Sidebar.Parent            = MainPanel
+
+local SideLayout = Instance.new("UIListLayout")
+SideLayout.FillDirection  = Enum.FillDirection.Vertical
+SideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+SideLayout.Padding        = UDim.new(0, TAB_GAP)
+SideLayout.Parent         = Sidebar
+
+local SidePad = Instance.new("UIPadding")
+SidePad.PaddingTop        = UDim.new(0, TAB_PAD_TOP)
+SidePad.PaddingLeft       = UDim.new(0, 8)
+SidePad.PaddingRight      = UDim.new(0, 6)
+SidePad.Parent            = Sidebar
+
+local VDiv = Instance.new("Frame")
+VDiv.BackgroundColor3     = C_HOT_PINK
+VDiv.BorderSizePixel      = 0
+VDiv.ZIndex               = 3
+VDiv.Parent               = MainPanel
+divGrad(90).Parent        = VDiv
+
+local ContentArea = Instance.new("Frame")
+ContentArea.Name          = "ContentArea"
+ContentArea.BackgroundTransparency = 1
+ContentArea.ZIndex        = 3
+ContentArea.Parent        = MainPanel
+
+local ContentHint = Instance.new("TextLabel")
+ContentHint.Size          = UDim2.new(1,0,1,0)
+ContentHint.BackgroundTransparency = 1
+ContentHint.Text          = "features coming soon"
+ContentHint.TextColor3    = C_ROSE_GOLD
+ContentHint.TextTransparency = 0.55
+ContentHint.TextSize      = 11
+ContentHint.Font          = Enum.Font.Gotham
+ContentHint.ZIndex        = 4
+ContentHint.Parent        = ContentArea
+
+-- ══════════════════════════════════════════
+--  TAB BUTTONS
+-- ══════════════════════════════════════════
+local TABS       = {"Combat","Steal","Movement","Visuals","Utility","Keybinds"}
+local tabBtns    = {}
+local activeBtn  = nil
+
+local function makeTab(name)
+    local B = Instance.new("TextButton")
+    B.Name                = name
+    B.BackgroundColor3    = C_PINK_TINT
+    B.BackgroundTransparency = 0.82
+    B.BorderSizePixel     = 0
+    B.Text                = name
+    B.TextColor3          = C_BLUSH
+    B.Font                = Enum.Font.GothamBold
+    B.ZIndex              = 4
+    B.Parent              = Sidebar
+
+    Instance.new("UICorner",B).CornerRadius = UDim.new(1,0)
+
+    local BS = Instance.new("UIStroke")
+    BS.Thickness          = 1.4
+    BS.ApplyStrokeMode    = Enum.ApplyStrokeMode.Border
+    BS.Color              = C_HOT_PINK
+    BS.Parent             = B
+    richGrad(135).Parent  = BS
+    tabGrad().Parent      = B
+
+    return B
+end
+
+local function setActive(btn)
+    if activeBtn then
+        TweenService:Create(activeBtn, TweenInfo.new(0.18), {
+            BackgroundColor3    = C_PINK_TINT,
+            BackgroundTransparency = 0.82,
+        }):Play()
+    end
+    activeBtn = btn
+    TweenService:Create(btn, TweenInfo.new(0.18), {
+        BackgroundColor3    = C_DEEP_MAG,
+        BackgroundTransparency = 0.45,
+    }):Play()
+end
+
+for _, name in ipairs(TABS) do
+    local b = makeTab(name)
+    table.insert(tabBtns, b)
+    b.MouseButton1Click:Connect(function() setActive(b) end)
+end
+setActive(tabBtns[1])
+
+-- ══════════════════════════════════════════
+--  SLIDER SECTION
+-- ══════════════════════════════════════════
+local SliderContainer = Instance.new("Frame")
+SliderContainer.Name              = "SliderContainer"
+SliderContainer.BackgroundTransparency = 1
+SliderContainer.ZIndex            = 5
+SliderContainer.Parent            = MainPanel
+
+local SliderDivLine = Instance.new("Frame")
+SliderDivLine.BackgroundColor3    = C_HOT_PINK
+SliderDivLine.BorderSizePixel     = 0
+SliderDivLine.ZIndex              = 3
+SliderDivLine.Parent              = MainPanel
+divGrad(0).Parent                 = SliderDivLine
+
+local SizeLbl = Instance.new("TextLabel")
+SizeLbl.Size                  = UDim2.new(0,50,1,0)
+SizeLbl.Position              = UDim2.new(0,0,0,0)
+SizeLbl.BackgroundTransparency = 1
+SizeLbl.Text                  = "Size"
+SizeLbl.TextColor3            = C_ROSE_GOLD
+SizeLbl.TextSize              = 11
+SizeLbl.Font                  = Enum.Font.GothamBold
+SizeLbl.TextXAlignment        = Enum.TextXAlignment.Left
+SizeLbl.ZIndex                = 6
+SizeLbl.Parent                = SliderContainer
+tabGrad().Parent              = SizeLbl
+
+local SliderTrack = Instance.new("Frame")
+SliderTrack.Name              = "SliderTrack"
+SliderTrack.Size              = UDim2.new(1,-60,0,4)
+SliderTrack.Position          = UDim2.new(0,54,0.5,-2)
+SliderTrack.BackgroundColor3  = Color3.fromRGB(80, 20, 50)
+SliderTrack.BackgroundTransparency = 0.3
+SliderTrack.BorderSizePixel   = 0
+SliderTrack.ZIndex            = 6
+SliderTrack.Parent            = SliderContainer
+Instance.new("UICorner",SliderTrack).CornerRadius = UDim.new(1,0)
+
+local SliderFill = Instance.new("Frame")
+SliderFill.Name               = "SliderFill"
+SliderFill.Size               = UDim2.new(sliderVal,0,1,0)
+SliderFill.BackgroundColor3   = C_HOT_PINK
+SliderFill.BorderSizePixel    = 0
+SliderFill.ZIndex             = 7
+SliderFill.Parent             = SliderTrack
+Instance.new("UICorner",SliderFill).CornerRadius = UDim.new(1,0)
+richGrad(0).Parent            = SliderFill
+
+local SliderKnob = Instance.new("Frame")
+SliderKnob.Name               = "SliderKnob"
+SliderKnob.Size               = UDim2.new(0,16,0,16)
+SliderKnob.AnchorPoint        = Vector2.new(0.5,0.5)
+SliderKnob.Position           = UDim2.new(sliderVal,0,0.5,0)
+SliderKnob.BackgroundColor3   = C_BLUSH
+SliderKnob.BorderSizePixel    = 0
+SliderKnob.ZIndex             = 8
+SliderKnob.Parent             = SliderTrack
+Instance.new("UICorner",SliderKnob).CornerRadius = UDim.new(1,0)
+
+local KS = Instance.new("UIStroke")
+KS.Thickness                  = 1.5
+KS.Color                      = C_HOT_PINK
+KS.Parent                     = SliderKnob
+richGrad(135).Parent          = KS
+
+-- ══════════════════════════════════════════
+--  LAYOUT UPDATE FUNCTION
+--  called on start and every slider change
+-- ══════════════════════════════════════════
+local function updateLayout()
+    local h     = panelH
+    local inner = h - HEADER_H - SLIDER_H - 2  -- usable height for sidebar+content
+
+    -- panel
+    MainPanel.Size = UDim2.new(0, BASE_W, 0, h)
+
+    -- sidebar
+    Sidebar.Size     = UDim2.new(0, SIDEBAR_W, 0, inner)
+    Sidebar.Position = UDim2.new(0, 0, 0, HEADER_H + 2)
+
+    -- vertical divider
+    VDiv.Size        = UDim2.new(0, 1, 0, inner - 16)
+    VDiv.Position    = UDim2.new(0, SIDEBAR_W, 0, HEADER_H + 8)
+
+    -- content area
+    ContentArea.Size     = UDim2.new(1, -CONTENT_X, 0, inner)
+    ContentArea.Position = UDim2.new(0, CONTENT_X, 0, HEADER_H + 2)
+
+    -- tab button sizes: fill the sidebar height proportionally
+    local tabAreaH   = inner - TAB_PAD_TOP
+    local totalGaps  = (TAB_COUNT - 1) * TAB_GAP
+    local tabH       = math.floor((tabAreaH - totalGaps) / TAB_COUNT)
+    tabH             = math.clamp(tabH, 22, 52)
+    local tabFontSize = math.clamp(math.floor(tabH * 0.38), 10, 14)
+
+    for _, b in ipairs(tabBtns) do
+        b.Size      = UDim2.new(1, 0, 0, tabH)
+        b.TextSize  = tabFontSize
+    end
+
+    -- slider container
+    SliderContainer.Size     = UDim2.new(1,-30,0, SLIDER_H)
+    SliderContainer.Position = UDim2.new(0,15, 0, h - SLIDER_H)
+
+    -- slider divider line
+    SliderDivLine.Size       = UDim2.new(1,-20,0,1)
+    SliderDivLine.Position   = UDim2.new(0,10, 0, h - SLIDER_H - 1)
+
+    -- title divider stays at header bottom
+    HDivLine.Position        = UDim2.new(0,10, 0, HEADER_H)
+end
+
+-- ══════════════════════════════════════════
+--  SLIDER LOGIC
+-- ══════════════════════════════════════════
+local sliderDragging = false
+
+local function applySlider(val)
+    sliderVal        = math.clamp(val, 0, 1)
+    panelH           = math.floor(MIN_H + (MAX_H - MIN_H) * sliderVal)
+    SliderFill.Size  = UDim2.new(sliderVal, 0, 1, 0)
+    SliderKnob.Position = UDim2.new(sliderVal, 0, 0.5, 0)
+    updateLayout()
+end
+
+local function getSliderVal(inputPos)
+    local tp  = SliderTrack.AbsolutePosition
+    local ts  = SliderTrack.AbsoluteSize
+    return math.clamp((inputPos.X - tp.X) / ts.X, 0, 1)
+end
+
+SliderKnob.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        sliderDragging = true
+    end
+end)
+
+SliderTrack.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        sliderDragging = true
+        applySlider(getSliderVal(inp.Position))
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        sliderDragging  = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(inp)
+    if sliderDragging and (
+        inp.UserInputType == Enum.UserInputType.MouseMovement or
+        inp.UserInputType == Enum.UserInputType.Touch
+    ) then
+        applySlider(getSliderVal(inp.Position))
+    end
+end)
+
+-- ══════════════════════════════════════════
+--  PANEL DRAG (header)
+-- ══════════════════════════════════════════
+local panDragging = false
+local panDragStart, panStartPos
+
+Header.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        panDragging  = true
+        panDragStart = inp.Position
+        panStartPos  = MainPanel.Position
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1
+    or inp.UserInputType == Enum.UserInputType.Touch then
+        panDragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(inp)
+    if panDragging and (
+        inp.UserInputType == Enum.UserInputType.MouseMovement or
+        inp.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local d = inp.Position - panDragStart
+        MainPanel.Position = UDim2.new(
+            panStartPos.X.Scale, panStartPos.X.Offset + d.X,
+            panStartPos.Y.Scale, panStartPos.Y.Offset + d.Y
+        )
+    end
+end)
+
+-- ══════════════════════════════════════════
+--  SQUARE CORNER LIGHT — travels along edges
+-- ══════════════════════════════════════════
+--[[
+  progress 0→1 : top edge left→right
+  progress 1→2 : right edge top→bottom
+  progress 2→3 : bottom edge right→left
+  progress 3→4 : left edge bottom→top
+  then wraps back to 0
+]]
+
+local LSPEED = 1.6   -- full revolution per second (adjust feel)
+
+RunService.RenderStepped:Connect(function(dt)
+    -- ── square corner light ──
+    if not guiOpen then
+        LightLine.Visible = true
+        GlowLine.Visible  = true
+
+        lightProgress = (lightProgress + dt * LSPEED) % 4
+
+        local ap  = ToggleBtn.AbsolutePosition
+        local as  = ToggleBtn.AbsoluteSize
+        local bx  = ap.X - EDGE_PAD
+        local by  = ap.Y - EDGE_PAD
+        local bw  = as.X + EDGE_PAD * 2
+        local bh  = as.Y + EDGE_PAD * 2
+
+        local edge  = math.floor(lightProgress)    -- 0,1,2,3
+        local frac  = lightProgress - edge          -- 0→1 within edge
+
+        local lx, ly, lw, lh
+        local gx, gy, gw, gh
+
+        if edge == 0 then
+            -- top edge: move left→right
+            local cx = bx + frac * bw
+            lx = cx;         ly = by - LIGHT_THICK/2
+            lw = LIGHT_LEN;  lh = LIGHT_THICK
+            gx = cx - 2;     gy = by - 4
+            gw = LIGHT_LEN + 4; gh = LIGHT_THICK + 8
+        elseif edge == 1 then
+            -- right edge: move top→bottom
+            local cy = by + frac * bh
+            lx = bx + bw - LIGHT_THICK/2; ly = cy
+            lw = LIGHT_THICK;             lh = LIGHT_LEN
+            gx = bx + bw - 4;             gy = cy - 2
+            gw = LIGHT_THICK + 8;         gh = LIGHT_LEN + 4
+        elseif edge == 2 then
+            -- bottom edge: move right→left
+            local cx = bx + bw - frac * bw
+            lx = cx - LIGHT_LEN; ly = by + bh - LIGHT_THICK/2
+            lw = LIGHT_LEN;      lh = LIGHT_THICK
+            gx = cx - LIGHT_LEN - 2; gy = by + bh - 4
+            gw = LIGHT_LEN + 4;      gh = LIGHT_THICK + 8
+        else
+            -- left edge: move bottom→top
+            local cy = by + bh - frac * bh
+            lx = bx - LIGHT_THICK/2; ly = cy - LIGHT_LEN
+            lw = LIGHT_THICK;         lh = LIGHT_LEN
+            gx = bx - 4;              gy = cy - LIGHT_LEN - 2
+            gw = LIGHT_THICK + 8;     gh = LIGHT_LEN + 4
+        end
+
+        LightLine.Position = UDim2.new(0, lx, 0, ly)
+        LightLine.Size     = UDim2.new(0, lw, 0, lh)
+        GlowLine.Position  = UDim2.new(0, gx, 0, gy)
+        GlowLine.Size      = UDim2.new(0, gw, 0, gh)
+    else
+        LightLine.Visible = false
+        GlowLine.Visible  = false
+    end
+end)
+
+-- ══════════════════════════════════════════
+--  INITIAL LAYOUT
+-- ══════════════════════════════════════════
+updateLayout()
